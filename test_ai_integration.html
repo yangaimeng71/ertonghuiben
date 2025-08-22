@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI绘本 - API集成测试</title>
+    <style>
+        body {
+            font-family: 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .test-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+        
+        .test-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 15px;
+            background: #f9f9f9;
+        }
+        
+        .test-section h3 {
+            color: #4a5568;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        
+        .test-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 10px 5px;
+            transition: all 0.3s ease;
+        }
+        
+        .test-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .test-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .result-area {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            min-height: 100px;
+            border-left: 4px solid #667eea;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-success { background: #48bb78; }
+        .status-error { background: #f56565; }
+        .status-warning { background: #ed8936; }
+        .status-loading { background: #4299e1; animation: pulse 1s infinite; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .generated-image {
+            max-width: 100%;
+            height: auto;
+            border-radius: 10px;
+            margin-top: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+        
+        .config-info {
+            background: #e6fffa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border-left: 4px solid #38b2ac;
+        }
+        
+        .config-info h4 {
+            color: #2d3748;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+        
+        .config-info ul {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .config-info li {
+            margin: 5px 0;
+            color: #4a5568;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🧪 AI绘本 - API集成测试</h1>
+        <p>测试AI文本生成和图片生成API的集成状态</p>
+        
+        <div class="config-info">
+            <h4>📋 当前API配置</h4>
+            <ul>
+                <li><strong>文本API</strong>: Doubao-1.5-pro-32k-250115</li>
+                <li><strong>图片API</strong>: Doubao-SeedDream-3.0-t2i-250415</li>
+                <li><strong>代理服务</strong>: https://strory-book.vercel.app/api/proxy</li>
+                <li><strong>API Key</strong>: 893b9f2c-3b3c-4943-a482-5ab6dde65007</li>
+            </ul>
+        </div>
+        
+        <div class="test-section">
+            <h3><span class="status-indicator" id="textApiStatus"></span>文本生成API测试</h3>
+            <button class="test-button" onclick="testTextAPI()">测试故事生成</button>
+            <button class="test-button" onclick="testConnectionText()">测试连接</button>
+            <div class="result-area" id="textResult">点击按钮开始测试...</div>
+        </div>
+        
+        <div class="test-section">
+            <h3><span class="status-indicator" id="imageApiStatus"></span>图片生成API测试</h3>
+            <button class="test-button" onclick="testImageAPI()">测试图片生成</button>
+            <button class="test-button" onclick="testConnectionImage()">测试连接</button>
+            <div class="result-area" id="imageResult">点击按钮开始测试...</div>
+        </div>
+        
+        <div class="test-section">
+            <h3><span class="status-indicator" id="integrationStatus"></span>完整集成测试</h3>
+            <button class="test-button" onclick="testFullIntegration()">完整故事+图片生成</button>
+            <div class="result-area" id="integrationResult">点击按钮开始完整测试...</div>
+        </div>
+    </div>
+
+    <script>
+        // API配置
+        const apiConfig = {
+            text: {
+                url: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions',
+                key: '893b9f2c-3b3c-4943-a482-5ab6dde65007',
+                model: 'doubao-1-5-pro-32k-250115',
+                systemPrompt: '你是一位专业的儿童故事作家，擅长为3-8岁的孩子创作温馨、有趣、富有教育意义的故事。请根据用户提供的主题，创作一个完整的儿童故事。\n\n要求：\n1. 故事要分为3个段落，每个段落50-80字\n2. 语言要简单易懂，适合儿童理解\n3. 情节要生动有趣，富有想象力\n4. 要传递正面的价值观，如勇敢、友谊、善良等\n5. 避免任何可能吓到孩子的内容\n6. 结尾要温暖积极\n\n请直接返回故事内容，格式如下：\n标题：[故事标题]\n\n第一段：[内容]\n第二段：[内容]\n第三段：[内容]'
+            },
+            image: {
+                proxyUrl: 'https://strory-book.vercel.app/api/proxy',
+                key: '893b9f2c-3b3c-4943-a482-5ab6dde65007',
+                model: 'doubao-seedream-3-0-t2i-250415',
+                size: '1024x1024',
+                promptTemplate: '儿童绘本插画，{story_context}，卡通风格，温馨可爱，色彩明亮，适合儿童，高质量数字艺术'
+            }
+        };
+
+        // 更新状态指示器
+        function updateStatus(elementId, status) {
+            const indicator = document.getElementById(elementId);
+            indicator.className = `status-indicator status-${status}`;
+        }
+
+        // 输出日志
+        function log(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            const timestamp = new Date().toLocaleTimeString();
+            const prefix = type === 'error' ? '❌' : type === 'success' ? '✅' : 'ℹ️';
+            element.textContent += `[${timestamp}] ${prefix} ${message}\n`;
+            element.scrollTop = element.scrollHeight;
+        }
+
+        // 清空日志
+        function clearLog(elementId) {
+            document.getElementById(elementId).textContent = '';
+        }
+
+        // 测试文本API连接
+        async function testConnectionText() {
+            clearLog('textResult');
+            updateStatus('textApiStatus', 'loading');
+            log('textResult', '开始测试文本API连接...');
+            
+            try {
+                const response = await fetch(apiConfig.text.url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiConfig.text.key}`
+                    },
+                    body: JSON.stringify({
+                        model: apiConfig.text.model,
+                        messages: [
+                            { role: 'system', content: '测试连接' },
+                            { role: 'user', content: '你好' }
+                        ],
+                        max_tokens: 10
+                    })
+                });
+
+                if (response.ok) {
+                    updateStatus('textApiStatus', 'success');
+                    log('textResult', `连接成功！状态码: ${response.status}`, 'success');
+                } else {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+            } catch (error) {
+                updateStatus('textApiStatus', 'error');
+                log('textResult', `连接失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 测试图片API连接
+        async function testConnectionImage() {
+            clearLog('imageResult');
+            updateStatus('imageApiStatus', 'loading');
+            log('imageResult', '开始测试图片API连接...');
+            
+            try {
+                const response = await fetch(apiConfig.image.proxyUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiConfig.image.key}`
+                    },
+                    body: JSON.stringify({
+                        model: apiConfig.image.model,
+                        prompt: '测试图片',
+                        size: apiConfig.image.size,
+                        response_format: "url",
+                        guidance_scale: 3,
+                        watermark: false
+                    })
+                });
+
+                log('imageResult', `代理响应状态: ${response.status}`);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log('imageResult', `代理响应数据: ${JSON.stringify(data, null, 2)}`);
+                    updateStatus('imageApiStatus', 'success');
+                    log('imageResult', '代理连接成功！', 'success');
+                } else {
+                    const errorText = await response.text();
+                    throw new Error(`HTTP ${response.status}: ${errorText}`);
+                }
+            } catch (error) {
+                updateStatus('imageApiStatus', 'error');
+                log('imageResult', `连接失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 测试文本生成
+        async function testTextAPI() {
+            clearLog('textResult');
+            updateStatus('textApiStatus', 'loading');
+            log('textResult', '开始测试故事生成...');
+            
+            try {
+                const response = await fetch(apiConfig.text.url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiConfig.text.key}`
+                    },
+                    body: JSON.stringify({
+                        model: apiConfig.text.model,
+                        messages: [
+                            { role: 'system', content: apiConfig.text.systemPrompt },
+                            { role: 'user', content: '勇敢的小猫咪' }
+                        ],
+                        max_tokens: 500,
+                        temperature: 0.7
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                
+                if (data.choices && data.choices[0] && data.choices[0].message) {
+                    const storyContent = data.choices[0].message.content;
+                    updateStatus('textApiStatus', 'success');
+                    log('textResult', '故事生成成功！', 'success');
+                    log('textResult', `生成内容:\n${storyContent}`);
+                } else {
+                    throw new Error('API响应格式不正确');
+                }
+            } catch (error) {
+                updateStatus('textApiStatus', 'error');
+                log('textResult', `生成失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 测试图片生成
+        async function testImageAPI() {
+            clearLog('imageResult');
+            updateStatus('imageApiStatus', 'loading');
+            log('imageResult', '开始测试图片生成...');
+            
+            try {
+                const testPrompt = '儿童绘本插画，一只勇敢的小猫咪在花园里探险，卡通风格，温馨可爱，色彩明亮，适合儿童，高质量数字艺术';
+                
+                log('imageResult', `使用提示词: ${testPrompt}`);
+                
+                const response = await fetch(apiConfig.image.proxyUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiConfig.image.key}`
+                    },
+                    body: JSON.stringify({
+                        model: apiConfig.image.model,
+                        prompt: testPrompt,
+                        size: apiConfig.image.size,
+                        response_format: "url",
+                        guidance_scale: 3,
+                        watermark: false
+                    })
+                });
+
+                log('imageResult', `API响应状态: ${response.status}`);
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`HTTP ${response.status}: ${errorText}`);
+                }
+
+                const data = await response.json();
+                log('imageResult', `响应数据结构: ${JSON.stringify(Object.keys(data), null, 2)}`);
+
+                if (data.data && data.data[0] && data.data[0].url) {
+                    const imageUrl = data.data[0].url;
+                    updateStatus('imageApiStatus', 'success');
+                    log('imageResult', '图片生成成功！', 'success');
+                    log('imageResult', `图片URL: ${imageUrl}`);
+                    
+                    // 显示生成的图片
+                    const img = document.createElement('img');
+                    img.src = imageUrl;
+                    img.className = 'generated-image';
+                    img.onload = () => log('imageResult', '图片加载成功！', 'success');
+                    img.onerror = () => log('imageResult', '图片加载失败', 'error');
+                    document.getElementById('imageResult').appendChild(img);
+                    
+                } else {
+                    throw new Error(`API响应格式不正确: ${JSON.stringify(data)}`);
+                }
+            } catch (error) {
+                updateStatus('imageApiStatus', 'error');
+                log('imageResult', `生成失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 完整集成测试
+        async function testFullIntegration() {
+            clearLog('integrationResult');
+            updateStatus('integrationStatus', 'loading');
+            log('integrationResult', '开始完整集成测试...');
+            
+            try {
+                // 1. 生成故事
+                log('integrationResult', '步骤1: 生成故事文本...');
+                
+                const textResponse = await fetch(apiConfig.text.url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiConfig.text.key}`
+                    },
+                    body: JSON.stringify({
+                        model: apiConfig.text.model,
+                        messages: [
+                            { role: 'system', content: apiConfig.text.systemPrompt },
+                            { role: 'user', content: '友谊的小松鼠' }
+                        ],
+                        max_tokens: 500,
+                        temperature: 0.7
+                    })
+                });
+
+                if (!textResponse.ok) {
+                    throw new Error(`文本生成失败: HTTP ${textResponse.status}`);
+                }
+
+                const textData = await textResponse.json();
+                const storyContent = textData.choices[0].message.content;
+                log('integrationResult', '✅ 故事生成成功！');
+                log('integrationResult', `故事内容:\n${storyContent.substring(0, 200)}...`);
+
+                // 2. 提取第一段生成图片
+                const firstParagraph = storyContent.split('\n').find(line => line.includes('第一段') || line.includes('1.'));
+                const imagePrompt = `儿童绘本插画，${firstParagraph || '友谊的小松鼠'}，卡通风格，温馨可爱，色彩明亮，适合儿童，高质量数字艺术`;
+                
+                log('integrationResult', '步骤2: 生成配套插画...');
+                log('integrationResult', `图片提示词: ${imagePrompt.substring(0, 100)}...`);
+
+                const imageResponse = await fetch(apiConfig.image.proxyUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiConfig.image.key}`
+                    },
+                    body: JSON.stringify({
+                        model: apiConfig.image.model,
+                        prompt: imagePrompt,
+                        size: apiConfig.image.size,
+                        response_format: "url",
+                        guidance_scale: 3,
+                        watermark: false
+                    })
+                });
+
+                if (!imageResponse.ok) {
+                    const errorText = await imageResponse.text();
+                    throw new Error(`图片生成失败: HTTP ${imageResponse.status} - ${errorText}`);
+                }
+
+                const imageData = await imageResponse.json();
+                
+                if (imageData.data && imageData.data[0] && imageData.data[0].url) {
+                    const imageUrl = imageData.data[0].url;
+                    
+                    updateStatus('integrationStatus', 'success');
+                    log('integrationResult', '🎉 完整集成测试成功！', 'success');
+                    log('integrationResult', '✅ AI文本生成 - 正常');
+                    log('integrationResult', '✅ AI图片生成 - 正常');
+                    log('integrationResult', '✅ Vercel代理 - 正常');
+                    log('integrationResult', '✅ CORS问题 - 已解决');
+                    
+                    // 显示生成的图片
+                    const img = document.createElement('img');
+                    img.src = imageUrl;
+                    img.className = 'generated-image';
+                    img.onload = () => log('integrationResult', '📸 插画显示成功！', 'success');
+                    img.onerror = () => log('integrationResult', '插画加载失败', 'error');
+                    document.getElementById('integrationResult').appendChild(img);
+                    
+                } else {
+                    throw new Error('图片API响应格式不正确');
+                }
+                
+            } catch (error) {
+                updateStatus('integrationStatus', 'error');
+                log('integrationResult', `集成测试失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 页面加载时初始化状态
+        window.onload = function() {
+            updateStatus('textApiStatus', 'warning');
+            updateStatus('imageApiStatus', 'warning');
+            updateStatus('integrationStatus', 'warning');
+        };
+    </script>
+</body>
+</html>

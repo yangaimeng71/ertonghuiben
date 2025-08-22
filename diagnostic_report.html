@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI绘本 - 诊断报告</title>
+    <style>
+        body {
+            font-family: 'PingFang SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            padding: 20px;
+            min-height: 100vh;
+            margin: 0;
+        }
+        
+        .diagnostic-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+        
+        .diagnostic-section {
+            margin-bottom: 30px;
+            padding: 25px;
+            border: 2px solid #e0e0e0;
+            border-radius: 15px;
+            background: #f9f9f9;
+        }
+        
+        .section-title {
+            color: #4a5568;
+            margin-bottom: 15px;
+            font-size: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .status-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #ccc;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .status-card.success { border-left-color: #28a745; }
+        .status-card.error { border-left-color: #dc3545; }
+        .status-card.warning { border-left-color: #ffc107; }
+        .status-card.info { border-left-color: #17a2b8; }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-success { background: #28a745; }
+        .status-error { background: #dc3545; }
+        .status-warning { background: #ffc107; }
+        .status-info { background: #17a2b8; }
+        
+        .config-display {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            white-space: pre-wrap;
+            border: 1px solid #dee2e6;
+            margin: 10px 0;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .recommendation {
+            background: #e7f3ff;
+            border: 1px solid #b8daff;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        
+        .recommendation h4 {
+            color: #004085;
+            margin-bottom: 10px;
+        }
+        
+        .test-result {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 13px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+        
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s infinite;
+        }
+        
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+    </style>
+</head>
+<body>
+    <div class="diagnostic-container">
+        <div class="header">
+            <h1>🔬 AI绘本系统诊断报告</h1>
+            <p>全面检测AI集成状态和潜在问题</p>
+        </div>
+        
+        <div class="diagnostic-section">
+            <div class="section-title">
+                🌐 <span>环境检测</span>
+            </div>
+            <div class="status-grid">
+                <div class="status-card" id="environmentCard">
+                    <h4><span class="status-indicator" id="envIndicator"></span>运行环境</h4>
+                    <div id="environmentInfo">检测中...</div>
+                </div>
+                <div class="status-card" id="networkCard">
+                    <h4><span class="status-indicator" id="networkIndicator"></span>网络状态</h4>
+                    <div id="networkInfo">检测中...</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="diagnostic-section">
+            <div class="section-title">
+                🔑 <span>API配置状态</span>
+            </div>
+            <div class="status-grid">
+                <div class="status-card" id="textApiCard">
+                    <h4><span class="status-indicator" id="textApiIndicator"></span>文本生成API</h4>
+                    <div id="textApiInfo">检测中...</div>
+                    <div class="config-display" id="textApiConfig"></div>
+                </div>
+                <div class="status-card" id="imageApiCard">
+                    <h4><span class="status-indicator" id="imageApiIndicator"></span>图片生成API</h4>
+                    <div id="imageApiInfo">检测中...</div>
+                    <div class="config-display" id="imageApiConfig"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="diagnostic-section">
+            <div class="section-title">
+                🧪 <span>功能测试</span>
+            </div>
+            <div class="action-buttons">
+                <button class="btn" onclick="testProxyConnection()">测试代理连接</button>
+                <button class="btn" onclick="testImageGeneration()">测试图片生成</button>
+                <button class="btn" onclick="testFullWorkflow()">完整流程测试</button>
+                <button class="btn" onclick="runAllTests()">运行所有测试</button>
+            </div>
+            <div class="test-result" id="testResults">点击测试按钮开始检测...</div>
+        </div>
+        
+        <div class="diagnostic-section">
+            <div class="section-title">
+                💡 <span>问题诊断与建议</span>
+            </div>
+            <div id="recommendations">
+                <div class="loading">正在分析系统状态</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API配置 - 与主应用保持一致
+        const apiConfig = {
+            text: {
+                url: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions',
+                key: '893b9f2c-3b3c-4943-a482-5ab6dde65007',
+                model: 'doubao-1-5-pro-32k-250115'
+            },
+            image: {
+                proxyUrl: 'https://strory-book.vercel.app/api/proxy',
+                key: '893b9f2c-3b3c-4943-a482-5ab6dde65007',
+                model: 'doubao-seedream-3-0-t2i-250415',
+                size: '1024x1024'
+            }
+        };
+
+        let diagnosticResults = {
+            environment: null,
+            network: null,
+            textApi: null,
+            imageApi: null,
+            tests: []
+        };
+
+        // 初始化诊断
+        window.onload = function() {
+            runDiagnostic();
+        };
+
+        async function runDiagnostic() {
+            try {
+                await detectEnvironment();
+                await checkNetworkStatus();
+                await checkApiConfigurations();
+                generateRecommendations();
+            } catch (error) {
+                console.error('诊断过程出错:', error);
+            }
+        }
+
+        async function detectEnvironment() {
+            const envInfo = {
+                hostname: window.location.hostname,
+                protocol: window.location.protocol,
+                userAgent: navigator.userAgent,
+                isVercel: window.location.hostname.includes('vercel.app'),
+                isLocalhost: window.location.hostname.includes('localhost') || window.location.hostname === '127.0.0.1'
+            };
+
+            diagnosticResults.environment = envInfo;
+
+            const indicator = document.getElementById('envIndicator');
+            const infoDiv = document.getElementById('environmentInfo');
+            const card = document.getElementById('environmentCard');
+
+            if (envInfo.isVercel) {
+                indicator.className = 'status-indicator status-success';
+                card.className = 'status-card success';
+                infoDiv.innerHTML = `
+                    <strong>✅ Vercel生产环境</strong><br>
+                    域名: ${envInfo.hostname}<br>
+                    协议: ${envInfo.protocol}<br>
+                    状态: 正常部署环境
+                `;
+            } else if (envInfo.isLocalhost) {
+                indicator.className = 'status-indicator status-warning';
+                card.className = 'status-card warning';
+                infoDiv.innerHTML = `
+                    <strong>⚠️ 本地开发环境</strong><br>
+                    域名: ${envInfo.hostname}<br>
+                    协议: ${envInfo.protocol}<br>
+                    状态: 可能存在CORS限制
+                `;
+            } else {
+                indicator.className = 'status-indicator status-info';
+                card.className = 'status-card info';
+                infoDiv.innerHTML = `
+                    <strong>ℹ️ 其他环境</strong><br>
+                    域名: ${envInfo.hostname}<br>
+                    协议: ${envInfo.protocol}<br>
+                    状态: 需要验证配置
+                `;
+            }
+        }
+
+        async function checkNetworkStatus() {
+            const networkInfo = {
+                online: navigator.onLine,
+                connection: navigator.connection || null
+            };
+
+            try {
+                // 测试网络连接
+                const testResponse = await fetch('https://httpbin.org/get', { 
+                    method: 'GET',
+                    mode: 'cors'
+                });
+                networkInfo.httpTest = testResponse.ok;
+            } catch (error) {
+                networkInfo.httpTest = false;
+                networkInfo.httpError = error.message;
+            }
+
+            diagnosticResults.network = networkInfo;
+
+            const indicator = document.getElementById('networkIndicator');
+            const infoDiv = document.getElementById('networkInfo');
+            const card = document.getElementById('networkCard');
+
+            if (networkInfo.online && networkInfo.httpTest) {
+                indicator.className = 'status-indicator status-success';
+                card.className = 'status-card success';
+                infoDiv.innerHTML = `
+                    <strong>✅ 网络连接正常</strong><br>
+                    在线状态: ${networkInfo.online ? '在线' : '离线'}<br>
+                    HTTP测试: 通过<br>
+                    连接类型: ${networkInfo.connection?.effectiveType || '未知'}
+                `;
+            } else {
+                indicator.className = 'status-indicator status-error';
+                card.className = 'status-card error';
+                infoDiv.innerHTML = `
+                    <strong>❌ 网络连接异常</strong><br>
+                    在线状态: ${networkInfo.online ? '在线' : '离线'}<br>
+                    HTTP测试: ${networkInfo.httpTest ? '通过' : '失败'}<br>
+                    错误信息: ${networkInfo.httpError || '无'}
+                `;
+            }
+        }
+
+        async function checkApiConfigurations() {
+            // 检查文本API配置
+            const textApiStatus = {
+                hasUrl: !!apiConfig.text.url,
+                hasKey: !!apiConfig.text.key,
+                hasModel: !!apiConfig.text.model,
+                keyFormat: apiConfig.text.key ? (apiConfig.text.key.length > 20 ? '有效格式' : '可能无效') : '缺失'
+            };
+
+            diagnosticResults.textApi = textApiStatus;
+
+            const textIndicator = document.getElementById('textApiIndicator');
+            const textInfoDiv = document.getElementById('textApiInfo');
+            const textCard = document.getElementById('textApiCard');
+            const textConfigDiv = document.getElementById('textApiConfig');
+
+            if (textApiStatus.hasUrl && textApiStatus.hasKey && textApiStatus.hasModel) {
+                textIndicator.className = 'status-indicator status-success';
+                textCard.className = 'status-card success';
+                textInfoDiv.innerHTML = '✅ 配置完整';
+            } else {
+                textIndicator.className = 'status-indicator status-error';
+                textCard.className = 'status-card error';
+                textInfoDiv.innerHTML = '❌ 配置不完整';
+            }
+
+            textConfigDiv.textContent = `URL: ${apiConfig.text.url || '未配置'}
+密钥: ${apiConfig.text.key ? apiConfig.text.key.substring(0, 10) + '...' : '未配置'}
+模型: ${apiConfig.text.model || '未配置'}
+密钥格式: ${textApiStatus.keyFormat}`;
+
+            // 检查图片API配置
+            const imageApiStatus = {
+                hasProxyUrl: !!apiConfig.image.proxyUrl,
+                hasKey: !!apiConfig.image.key,
+                hasModel: !!apiConfig.image.model,
+                keyFormat: apiConfig.image.key ? (apiConfig.image.key.length > 20 ? '有效格式' : '可能无效') : '缺失',
+                proxyUrlFormat: apiConfig.image.proxyUrl ? (
+                    apiConfig.image.proxyUrl.includes('vercel.app') ? '标准Vercel格式' : '自定义格式'
+                ) : '缺失'
+            };
+
+            diagnosticResults.imageApi = imageApiStatus;
+
+            const imageIndicator = document.getElementById('imageApiIndicator');
+            const imageInfoDiv = document.getElementById('imageApiInfo');
+            const imageCard = document.getElementById('imageApiCard');
+            const imageConfigDiv = document.getElementById('imageApiConfig');
+
+            if (imageApiStatus.hasProxyUrl && imageApiStatus.hasKey && imageApiStatus.hasModel) {
+                imageIndicator.className = 'status-indicator status-success';
+                imageCard.className = 'status-card success';
+                imageInfoDiv.innerHTML = '✅ 配置完整';
+            } else {
+                imageIndicator.className = 'status-indicator status-error';
+                imageCard.className = 'status-card error';
+                imageInfoDiv.innerHTML = '❌ 配置不完整';
+            }
+
+            imageConfigDiv.textContent = `代理URL: ${apiConfig.image.proxyUrl || '未配置'}
+密钥: ${apiConfig.image.key ? apiConfig.image.key.substring(0, 10) + '...' : '未配置'}
+模型: ${apiConfig.image.model || '未配置'}
+尺寸: ${apiConfig.image.size || '未配置'}
+代理格式: ${imageApiStatus.proxyUrlFormat}`;
+        }
+
+        function generateRecommendations() {
+            const recommendations = [];
+            const results = diagnosticResults;
+
+            // 环境相关建议
+            if (results.environment?.isLocalhost) {
+                recommendations.push({
+                    type: 'warning',
+                    title: '本地环境CORS限制',
+                    content: '在本地环境中，可能会遇到跨域请求限制。建议在Vercel等生产环境中测试完整功能。'
+                });
+            }
+
+            // 网络相关建议
+            if (!results.network?.httpTest) {
+                recommendations.push({
+                    type: 'error',
+                    title: '网络连接问题',
+                    content: '检测到网络连接异常，请检查网络设置或防火墙配置。'
+                });
+            }
+
+            // API配置建议
+            if (!results.textApi?.hasUrl || !results.textApi?.hasKey) {
+                recommendations.push({
+                    type: 'error',
+                    title: '文本API配置缺失',
+                    content: '文本生成API配置不完整，请在设置中配置正确的API URL和密钥。'
+                });
+            }
+
+            if (!results.imageApi?.hasProxyUrl || !results.imageApi?.hasKey) {
+                recommendations.push({
+                    type: 'error',
+                    title: '图片API配置缺失',
+                    content: '图片生成API配置不完整，请确保Vercel代理服务部署正常，并配置正确的API密钥。'
+                });
+            }
+
+            // 通用建议
+            if (results.environment?.isVercel && results.imageApi?.hasProxyUrl) {
+                recommendations.push({
+                    type: 'info',
+                    title: '建议运行完整测试',
+                    content: '检测到Vercel环境和完整配置，建议运行完整的功能测试来验证所有功能。'
+                });
+            }
+
+            // 如果没有明显问题
+            if (recommendations.length === 0) {
+                recommendations.push({
+                    type: 'success',
+                    title: '配置看起来正常',
+                    content: '系统配置检查通过，如果仍然遇到问题，建议运行具体的功能测试来定位问题。'
+                });
+            }
+
+            displayRecommendations(recommendations);
+        }
+
+        function displayRecommendations(recommendations) {
+            const container = document.getElementById('recommendations');
+            container.innerHTML = '';
+
+            recommendations.forEach(rec => {
+                const div = document.createElement('div');
+                div.className = 'recommendation';
+                div.innerHTML = `
+                    <h4>${getRecommendationIcon(rec.type)} ${rec.title}</h4>
+                    <p>${rec.content}</p>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function getRecommendationIcon(type) {
+            const icons = {
+                'success': '✅',
+                'error': '❌',
+                'warning': '⚠️',
+                'info': 'ℹ️'
+            };
+            return icons[type] || 'ℹ️';
+        }
+
+        function logTest(message) {
+            const testResults = document.getElementById('testResults');
+            const timestamp = new Date().toLocaleTimeString();
+            testResults.textContent += `[${timestamp}] ${message}\n`;
+            testResults.scrollTop = testResults.scrollHeight;
+        }
+
+        function clearTestLog() {
+            document.getElementById('testResults').textContent = '';
+        }
+
+        async function testProxyConnection() {
+            clearTestLog();
+            logTest('🔧 开始测试代理连接...');
+
+            try {
+                const response = await fetch(apiConfig.image.proxyUrl, {
+                    method: 'GET',
+                    mode: 'cors'
+                });
+
+                logTest(`代理响应状态: ${response.status} ${response.statusText}`);
+                
+                if (response.status === 405) {
+                    logTest('✅ 代理端点存在 (405 Method Not Allowed是正常的)');
+                } else if (response.status === 200) {
+                    logTest('✅ 代理端点正常响应');
+                } else {
+                    logTest(`⚠️ 意外的响应状态: ${response.status}`);
+                }
+
+            } catch (error) {
+                logTest(`❌ 代理连接失败: ${error.message}`);
+            }
+        }
+
+        async function testImageGeneration() {
+            clearTestLog();
+            logTest('🎨 开始测试图片生成...');
+
+            const requestBody = {
+                model: apiConfig.image.model,
+                prompt: '测试图片生成',
+                size: '512x512',
+                response_format: 'url'
+            };
+
+            try {
+                logTest(`发送请求到: ${apiConfig.image.proxyUrl}`);
+                logTest(`请求体: ${JSON.stringify(requestBody, null, 2)}`);
+
+                const startTime = Date.now();
+                const response = await fetch(apiConfig.image.proxyUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiConfig.image.key}`
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+                const endTime = Date.now();
+
+                logTest(`请求耗时: ${endTime - startTime}ms`);
+                logTest(`响应状态: ${response.status} ${response.statusText}`);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    logTest('✅ 请求成功，解析响应数据...');
+                    logTest(`响应数据: ${JSON.stringify(data, null, 2)}`);
+
+                    if (data.data && data.data[0] && data.data[0].url) {
+                        logTest(`✅ 成功生成图片: ${data.data[0].url}`);
+                    } else {
+                        logTest('⚠️ 响应格式异常，未找到图片URL');
+                    }
+                } else {
+                    const errorText = await response.text();
+                    logTest(`❌ 请求失败: ${errorText}`);
+                }
+
+            } catch (error) {
+                logTest(`❌ 测试异常: ${error.message}`);
+            }
+        }
+
+        async function testFullWorkflow() {
+            clearTestLog();
+            logTest('🚀 开始完整流程测试...');
+
+            // 这里可以添加完整的工作流程测试
+            logTest('暂未实现完整流程测试，请先测试各个单独组件');
+        }
+
+        async function runAllTests() {
+            await testProxyConnection();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            await testImageGeneration();
+        }
+    </script>
+</body>
+</html>

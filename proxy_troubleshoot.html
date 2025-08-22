@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>代理故障诊断</title>
+    <style>
+        body {
+            font-family: 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .troubleshoot-container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+        
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            font-weight: 500;
+        }
+        
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .alert-warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        
+        .alert-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .test-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 1px solid #dee2e6;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 5px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .log-output {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+            margin: 10px 0;
+        }
+        
+        .step {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #667eea;
+        }
+        
+        .step-title {
+            font-weight: bold;
+            color: #4a5568;
+            margin-bottom: 8px;
+        }
+        
+        .code-block {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            border: 1px solid #e9ecef;
+            margin: 8px 0;
+            overflow-x: auto;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-unknown { background: #6c757d; }
+        .status-success { background: #28a745; }
+        .status-error { background: #dc3545; }
+        .status-warning { background: #ffc107; }
+    </style>
+</head>
+<body>
+    <div class="troubleshoot-container">
+        <h1>🔧 代理连接故障诊断</h1>
+        <p>系统化诊断 "Failed to fetch" 错误的具体原因</p>
+        
+        <div class="alert alert-error">
+            <strong>❌ 检测到问题：</strong> 代理连接失败 - Failed to fetch
+        </div>
+        
+        <div class="alert alert-info">
+            <strong>🔍 可能原因：</strong>
+            <ul>
+                <li>Vercel代理函数未部署或配置错误</li>
+                <li>API路径不正确 (/api/proxy)</li>
+                <li>CORS配置问题</li>
+                <li>网络连接或防火墙限制</li>
+                <li>Vercel环境变量未配置</li>
+            </ul>
+        </div>
+        
+        <div class="test-section">
+            <h3>📋 逐步诊断流程</h3>
+            
+            <div class="step">
+                <div class="step-title"><span id="step1Status" class="status-indicator status-unknown"></span>步骤 1: 检查Vercel部署状态</div>
+                <button class="btn" onclick="checkVercelDeployment()">检查部署</button>
+                <div id="step1Result"></div>
+            </div>
+            
+            <div class="step">
+                <div class="step-title"><span id="step2Status" class="status-indicator status-unknown"></span>步骤 2: 测试API路径可访问性</div>
+                <button class="btn" onclick="testApiPath()">测试路径</button>
+                <div id="step2Result"></div>
+            </div>
+            
+            <div class="step">
+                <div class="step-title"><span id="step3Status" class="status-indicator status-unknown"></span>步骤 3: 验证CORS配置</div>
+                <button class="btn" onclick="testCorsConfig()">测试CORS</button>
+                <div id="step3Result"></div>
+            </div>
+            
+            <div class="step">
+                <div class="step-title"><span id="step4Status" class="status-indicator status-unknown"></span>步骤 4: 检查网络连接</div>
+                <button class="btn" onclick="testNetworkConnectivity()">测试网络</button>
+                <div id="step4Result"></div>
+            </div>
+        </div>
+        
+        <div class="test-section">
+            <h3>🔧 一键自动诊断</h3>
+            <button class="btn" onclick="runFullDiagnosis()" id="fullDiagnosisBtn">🚀 运行完整诊断</button>
+            <div class="log-output" id="diagnosisLog">点击按钮开始诊断...</div>
+        </div>
+        
+        <div class="test-section">
+            <h3>💡 解决方案建议</h3>
+            <div id="solutions">
+                <div class="alert alert-warning">
+                    运行诊断后，这里会显示针对性的解决方案...
+                </div>
+            </div>
+        </div>
+        
+        <div class="test-section">
+            <h3>📝 缺失的Vercel代理函数</h3>
+            <p>如果检测到代理函数缺失，您需要创建以下文件：</p>
+            
+            <div class="code-block">
+                <strong>文件路径：</strong> /api/proxy.js (在您的Vercel项目根目录)
+            </div>
+            
+            <div class="code-block">
+// /api/proxy.js
+export default async function handler(req, res) {
+    // 设置CORS头
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    
+    // 处理预检请求
+    if (req.method === 'OPTIONS') {
+        res.status(200).end();
+        return;
+    }
+    
+    // 只允许POST请求
+    if (req.method !== 'POST') {
+        res.status(405).json({ error: 'Method not allowed' });
+        return;
+    }
+    
+    try {
+        // 获取环境变量中的API密钥
+        const apiKey = process.env.DOUBAO_API_KEY || req.headers.authorization?.replace('Bearer ', '');
+        
+        if (!apiKey) {
+            res.status(401).json({ error: 'API key is required' });
+            return;
+        }
+        
+        // 转发请求到Doubao API
+        const response = await fetch('https://ark.cn-beijing.volces.com/api/v3/images/generations', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`
+            },
+            body: JSON.stringify(req.body)
+        });
+        
+        if (!response.ok) {
+            const errorText = await response.text();
+            res.status(response.status).json({ 
+                error: `Doubao API error: ${errorText}`,
+                status: response.status 
+            });
+            return;
+        }
+        
+        const data = await response.json();
+        res.status(200).json(data);
+        
+    } catch (error) {
+        console.error('Proxy error:', error);
+        res.status(500).json({ 
+            error: 'Internal server error',
+            message: error.message 
+        });
+    }
+}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const PROXY_URL = 'https://strory-book.vercel.app/api/proxy';
+        
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('diagnosisLog');
+            const timestamp = new Date().toLocaleTimeString();
+            const colors = {
+                'info': '#00ff00',
+                'error': '#ff4444',
+                'warning': '#ffaa00',
+                'success': '#00ff88'
+            };
+            const color = colors[type] || '#00ff00';
+            logDiv.innerHTML += `<span style="color: ${color}">[${timestamp}] ${message}</span>\n`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        
+        function setStepStatus(stepNum, status) {
+            const indicator = document.getElementById(`step${stepNum}Status`);
+            indicator.className = `status-indicator status-${status}`;
+        }
+        
+        function setStepResult(stepNum, html) {
+            document.getElementById(`step${stepNum}Result`).innerHTML = html;
+        }
+
+        async function checkVercelDeployment() {
+            setStepStatus(1, 'unknown');
+            setStepResult(1, '<div class="alert alert-info">检查中...</div>');
+            
+            try {
+                // 检查根域名是否可访问
+                const rootResponse = await fetch('https://strory-book.vercel.app/', {
+                    method: 'GET',
+                    mode: 'no-cors'  // 避免CORS问题
+                });
+                
+                log('Vercel域名可访问', 'success');
+                setStepStatus(1, 'success');
+                setStepResult(1, '<div class="alert alert-success">✅ Vercel部署正常，域名可访问</div>');
+                
+            } catch (error) {
+                log(`Vercel域名访问失败: ${error.message}`, 'error');
+                setStepStatus(1, 'error');
+                setStepResult(1, `
+                    <div class="alert alert-error">
+                        ❌ Vercel部署可能有问题<br>
+                        <small>错误: ${error.message}</small>
+                    </div>
+                `);
+            }
+        }
+
+        async function testApiPath() {
+            setStepStatus(2, 'unknown');
+            setStepResult(2, '<div class="alert alert-info">测试中...</div>');
+            
+            try {
+                // 尝试不同的HTTP方法来检测API端点
+                const methods = ['GET', 'HEAD', 'OPTIONS'];
+                const results = [];
+                
+                for (const method of methods) {
+                    try {
+                        const response = await fetch(PROXY_URL, { 
+                            method: method,
+                            mode: 'cors'
+                        });
+                        results.push(`${method}: ${response.status}`);
+                        log(`${method} ${PROXY_URL} -> ${response.status}`, 'info');
+                        
+                        if (response.status === 405 || response.status === 200) {
+                            setStepStatus(2, 'success');
+                            setStepResult(2, `
+                                <div class="alert alert-success">
+                                    ✅ API路径存在且响应正常<br>
+                                    <small>${method}: ${response.status} (${response.statusText})</small>
+                                </div>
+                            `);
+                            return;
+                        }
+                    } catch (error) {
+                        results.push(`${method}: Failed (${error.message})`);
+                        log(`${method} ${PROXY_URL} -> Failed: ${error.message}`, 'error');
+                    }
+                }
+                
+                setStepStatus(2, 'error');
+                setStepResult(2, `
+                    <div class="alert alert-error">
+                        ❌ API路径无法访问<br>
+                        <small>测试结果: ${results.join(', ')}</small><br>
+                        <strong>可能原因:</strong> /api/proxy.js 文件不存在或未正确部署
+                    </div>
+                `);
+                
+            } catch (error) {
+                log(`API路径测试异常: ${error.message}`, 'error');
+                setStepStatus(2, 'error');
+                setStepResult(2, `
+                    <div class="alert alert-error">
+                        ❌ API路径测试失败<br>
+                        <small>错误: ${error.message}</small>
+                    </div>
+                `);
+            }
+        }
+
+        async function testCorsConfig() {
+            setStepStatus(3, 'unknown');
+            setStepResult(3, '<div class="alert alert-info">测试CORS配置...</div>');
+            
+            try {
+                // 发送OPTIONS预检请求
+                const response = await fetch(PROXY_URL, {
+                    method: 'OPTIONS',
+                    headers: {
+                        'Origin': window.location.origin,
+                        'Access-Control-Request-Method': 'POST',
+                        'Access-Control-Request-Headers': 'Content-Type, Authorization'
+                    }
+                });
+                
+                const corsHeaders = {
+                    origin: response.headers.get('Access-Control-Allow-Origin'),
+                    methods: response.headers.get('Access-Control-Allow-Methods'),
+                    headers: response.headers.get('Access-Control-Allow-Headers')
+                };
+                
+                log(`CORS预检响应: ${response.status}`, 'info');
+                log(`CORS头: ${JSON.stringify(corsHeaders)}`, 'info');
+                
+                if (corsHeaders.origin) {
+                    setStepStatus(3, 'success');
+                    setStepResult(3, `
+                        <div class="alert alert-success">
+                            ✅ CORS配置正常<br>
+                            <small>
+                                Origin: ${corsHeaders.origin}<br>
+                                Methods: ${corsHeaders.methods}<br>
+                                Headers: ${corsHeaders.headers}
+                            </small>
+                        </div>
+                    `);
+                } else {
+                    setStepStatus(3, 'warning');
+                    setStepResult(3, `
+                        <div class="alert alert-warning">
+                            ⚠️ CORS头部分缺失<br>
+                            <small>响应状态: ${response.status}</small><br>
+                            <strong>建议:</strong> 检查代理函数中的CORS配置
+                        </div>
+                    `);
+                }
+                
+            } catch (error) {
+                log(`CORS测试失败: ${error.message}`, 'error');
+                setStepStatus(3, 'error');
+                setStepResult(3, `
+                    <div class="alert alert-error">
+                        ❌ CORS测试失败<br>
+                        <small>错误: ${error.message}</small><br>
+                        <strong>这可能是主要问题！</strong>
+                    </div>
+                `);
+            }
+        }
+
+        async function testNetworkConnectivity() {
+            setStepStatus(4, 'unknown');
+            setStepResult(4, '<div class="alert alert-info">测试网络连接...</div>');
+            
+            try {
+                // 测试到公共API的连接
+                const testUrls = [
+                    'https://httpbin.org/get',
+                    'https://api.github.com/zen',
+                    'https://jsonplaceholder.typicode.com/posts/1'
+                ];
+                
+                const results = [];
+                
+                for (const url of testUrls) {
+                    try {
+                        const response = await fetch(url, { 
+                            method: 'GET',
+                            mode: 'cors'
+                        });
+                        results.push(`✅ ${url} -> ${response.status}`);
+                        log(`网络测试: ${url} -> ${response.status}`, 'success');
+                    } catch (error) {
+                        results.push(`❌ ${url} -> ${error.message}`);
+                        log(`网络测试: ${url} -> ${error.message}`, 'error');
+                    }
+                }
+                
+                const successCount = results.filter(r => r.includes('✅')).length;
+                
+                if (successCount > 0) {
+                    setStepStatus(4, 'success');
+                    setStepResult(4, `
+                        <div class="alert alert-success">
+                            ✅ 网络连接正常 (${successCount}/${testUrls.length} 成功)<br>
+                            <small>${results.join('<br>')}</small>
+                        </div>
+                    `);
+                } else {
+                    setStepStatus(4, 'error');
+                    setStepResult(4, `
+                        <div class="alert alert-error">
+                            ❌ 网络连接异常<br>
+                            <small>${results.join('<br>')}</small><br>
+                            <strong>建议:</strong> 检查网络设置或防火墙配置
+                        </div>
+                    `);
+                }
+                
+            } catch (error) {
+                log(`网络测试异常: ${error.message}`, 'error');
+                setStepStatus(4, 'error');
+                setStepResult(4, `
+                    <div class="alert alert-error">
+                        ❌ 网络测试失败<br>
+                        <small>错误: ${error.message}</small>
+                    </div>
+                `);
+            }
+        }
+
+        async function runFullDiagnosis() {
+            const btn = document.getElementById('fullDiagnosisBtn');
+            btn.disabled = true;
+            btn.textContent = '🔍 诊断中...';
+            
+            document.getElementById('diagnosisLog').innerHTML = '';
+            log('开始完整诊断流程...', 'info');
+            
+            await checkVercelDeployment();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await testApiPath();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await testCorsConfig();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            await testNetworkConnectivity();
+            
+            log('诊断完成，生成解决方案...', 'success');
+            generateSolutions();
+            
+            btn.disabled = false;
+            btn.textContent = '🚀 运行完整诊断';
+        }
+
+        function generateSolutions() {
+            const solutions = [];
+            
+            // 检查各步骤状态
+            const step1Status = document.getElementById('step1Status').className.includes('error');
+            const step2Status = document.getElementById('step2Status').className.includes('error');
+            const step3Status = document.getElementById('step3Status').className.includes('error');
+            const step4Status = document.getElementById('step4Status').className.includes('error');
+            
+            if (step2Status) {
+                solutions.push({
+                    priority: 'high',
+                    title: '🔧 创建Vercel代理函数',
+                    content: `
+                        <p><strong>主要问题：</strong>/api/proxy.js 文件缺失或未正确部署</p>
+                        <p><strong>解决方案：</strong></p>
+                        <ol>
+                            <li>在您的Vercel项目根目录创建 <code>/api/proxy.js</code> 文件</li>
+                            <li>复制上面提供的代理函数代码</li>
+                            <li>确保在Vercel环境变量中设置 <code>DOUBAO_API_KEY</code></li>
+                            <li>重新部署Vercel项目</li>
+                        </ol>
+                    `
+                });
+            }
+            
+            if (step3Status) {
+                solutions.push({
+                    priority: 'high',
+                    title: '🌐 修复CORS配置',
+                    content: `
+                        <p><strong>问题：</strong>CORS头配置不正确</p>
+                        <p><strong>解决方案：</strong></p>
+                        <ol>
+                            <li>确保代理函数中包含正确的CORS头设置</li>
+                            <li>检查 <code>Access-Control-Allow-Origin</code> 设置</li>
+                            <li>确保处理OPTIONS预检请求</li>
+                        </ol>
+                    `
+                });
+            }
+            
+            if (step1Status) {
+                solutions.push({
+                    priority: 'high',
+                    title: '☁️ Vercel部署问题',
+                    content: `
+                        <p><strong>问题：</strong>Vercel部署或域名访问异常</p>
+                        <p><strong>解决方案：</strong></p>
+                        <ol>
+                            <li>检查Vercel控制台的部署状态</li>
+                            <li>确认域名配置正确</li>
+                            <li>查看Vercel部署日志中的错误信息</li>
+                        </ol>
+                    `
+                });
+            }
+            
+            if (step4Status) {
+                solutions.push({
+                    priority: 'medium',
+                    title: '🔗 网络连接问题',
+                    content: `
+                        <p><strong>问题：</strong>网络连接限制</p>
+                        <p><strong>解决方案：</strong></p>
+                        <ol>
+                            <li>检查防火墙设置</li>
+                            <li>尝试使用不同网络环境测试</li>
+                            <li>检查代理或VPN配置</li>
+                        </ol>
+                    `
+                });
+            }
+            
+            if (solutions.length === 0) {
+                solutions.push({
+                    priority: 'info',
+                    title: '🤔 未发现明显问题',
+                    content: `
+                        <p>诊断结果显示各项检查基本正常，但仍出现连接失败。</p>
+                        <p><strong>建议进一步检查：</strong></p>
+                        <ol>
+                            <li>Vercel函数日志中的详细错误信息</li>
+                            <li>浏览器开发者工具的Network面板</li>
+                            <li>尝试使用不同浏览器或设备测试</li>
+                        </ol>
+                    `
+                });
+            }
+            
+            displaySolutions(solutions);
+        }
+
+        function displaySolutions(solutions) {
+            const container = document.getElementById('solutions');
+            container.innerHTML = '';
+            
+            solutions.forEach((solution, index) => {
+                const alertClass = solution.priority === 'high' ? 'alert-error' : 
+                                 solution.priority === 'medium' ? 'alert-warning' : 'alert-info';
+                
+                const div = document.createElement('div');
+                div.className = `alert ${alertClass}`;
+                div.innerHTML = `
+                    <h4>${solution.title}</h4>
+                    ${solution.content}
+                `;
+                container.appendChild(div);
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vercel代理测试</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            max-width: 800px; 
+            margin: 0 auto; 
+            padding: 20px; 
+            background: #f5f5f5;
+        }
+        .test-box { 
+            background: white; 
+            padding: 20px; 
+            border-radius: 10px; 
+            margin: 20px 0; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button { 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            padding: 10px 20px; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            margin: 5px;
+        }
+        button:disabled { background: #ccc; }
+        .result { 
+            background: #f8f9fa; 
+            padding: 15px; 
+            border-radius: 5px; 
+            margin-top: 10px; 
+            font-family: monospace; 
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .status { font-weight: bold; margin: 10px 0; }
+        .success { color: #28a745; }
+        .error { color: #dc3545; }
+        .info { color: #17a2b8; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Vercel代理端点测试</h1>
+    
+    <div class="test-box">
+        <h3>代理端点信息</h3>
+        <div class="info">
+            <strong>代理URL</strong>: https://strory-book.vercel.app/api/proxy<br>
+            <strong>目标API</strong>: Doubao图片生成<br>
+            <strong>模型</strong>: doubao-seedream-3-0-t2i-250415
+        </div>
+    </div>
+
+    <div class="test-box">
+        <h3>连接测试</h3>
+        <button onclick="testProxyConnection()">测试代理连接</button>
+        <button onclick="testCORS()">测试CORS</button>
+        <button onclick="testFullImageGeneration()">测试完整图片生成</button>
+        <div class="status" id="status">点击按钮开始测试...</div>
+        <div class="result" id="result"></div>
+    </div>
+
+    <script>
+        const proxyUrl = 'https://strory-book.vercel.app/api/proxy';
+        const apiKey = '893b9f2c-3b3c-4943-a482-5ab6dde65007';
+        
+        function log(message, type = 'info') {
+            const result = document.getElementById('result');
+            const timestamp = new Date().toLocaleTimeString();
+            const prefix = type === 'error' ? '❌' : type === 'success' ? '✅' : 'ℹ️';
+            result.textContent += `[${timestamp}] ${prefix} ${message}\n`;
+            result.scrollTop = result.scrollHeight;
+        }
+        
+        function setStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+        }
+        
+        function clearResult() {
+            document.getElementById('result').textContent = '';
+        }
+
+        async function testProxyConnection() {
+            clearResult();
+            setStatus('测试代理连接中...', 'info');
+            log('开始测试代理端点连接...');
+            
+            try {
+                // 使用HEAD请求测试连接
+                const response = await fetch(proxyUrl, {
+                    method: 'OPTIONS'
+                });
+                
+                log(`代理响应状态: ${response.status}`);
+                log(`响应头: ${JSON.stringify([...response.headers.entries()])}`);
+                
+                if (response.status === 200 || response.status === 404) {
+                    setStatus('代理端点连接成功', 'success');
+                    log('代理端点可达！', 'success');
+                } else {
+                    setStatus('代理端点可能存在问题', 'error');
+                    log(`意外的响应状态: ${response.status}`, 'error');
+                }
+            } catch (error) {
+                setStatus('代理连接失败', 'error');
+                log(`连接错误: ${error.message}`, 'error');
+            }
+        }
+
+        async function testCORS() {
+            clearResult();
+            setStatus('测试CORS配置...', 'info');
+            log('开始CORS测试...');
+            
+            try {
+                const response = await fetch(proxyUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ test: 'cors' })
+                });
+                
+                log(`CORS测试响应: ${response.status}`);
+                const corsHeaders = {
+                    'access-control-allow-origin': response.headers.get('access-control-allow-origin'),
+                    'access-control-allow-methods': response.headers.get('access-control-allow-methods'),
+                    'access-control-allow-headers': response.headers.get('access-control-allow-headers')
+                };
+                log(`CORS头信息: ${JSON.stringify(corsHeaders, null, 2)}`);
+                
+                if (response.headers.get('access-control-allow-origin')) {
+                    setStatus('CORS配置正常', 'success');
+                    log('CORS配置检查通过！', 'success');
+                } else {
+                    setStatus('CORS配置可能有问题', 'error');
+                    log('未检测到CORS头信息', 'error');
+                }
+            } catch (error) {
+                setStatus('CORS测试失败', 'error');
+                log(`CORS错误: ${error.message}`, 'error');
+            }
+        }
+
+        async function testFullImageGeneration() {
+            clearResult();
+            setStatus('测试完整图片生成...', 'info');
+            log('开始完整图片生成测试...');
+            
+            try {
+                const requestBody = {
+                    model: 'doubao-seedream-3-0-t2i-250415',
+                    prompt: '儿童绘本插画，一只可爱的小猫咪在花园里玩耍，卡通风格，温馨可爱，色彩明亮，适合儿童，高质量数字艺术',
+                    size: '1024x1024',
+                    response_format: "url",
+                    guidance_scale: 3,
+                    watermark: false
+                };
+                
+                log('发送图片生成请求...');
+                log(`请求体: ${JSON.stringify(requestBody, null, 2)}`);
+                
+                const response = await fetch(proxyUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+                
+                log(`API响应状态: ${response.status}`);
+                log(`响应头: ${JSON.stringify([...response.headers.entries()])}`);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log(`响应数据结构: ${JSON.stringify(Object.keys(data))}`);
+                    log(`完整响应: ${JSON.stringify(data, null, 2)}`);
+                    
+                    if (data.data && data.data[0] && data.data[0].url) {
+                        const imageUrl = data.data[0].url;
+                        setStatus('图片生成成功！', 'success');
+                        log(`生成的图片URL: ${imageUrl}`, 'success');
+                        
+                        // 创建图片元素测试加载
+                        const img = document.createElement('img');
+                        img.style.maxWidth = '100%';
+                        img.style.borderRadius = '10px';
+                        img.style.marginTop = '10px';
+                        img.onload = () => log('图片加载成功！', 'success');
+                        img.onerror = () => log('图片加载失败', 'error');
+                        img.src = imageUrl;
+                        document.getElementById('result').appendChild(img);
+                        
+                    } else {
+                        setStatus('API响应格式异常', 'error');
+                        log('API返回数据格式不正确', 'error');
+                    }
+                } else {
+                    const errorText = await response.text();
+                    setStatus('图片生成失败', 'error');
+                    log(`API错误 (${response.status}): ${errorText}`, 'error');
+                }
+                
+            } catch (error) {
+                setStatus('图片生成测试失败', 'error');
+                log(`测试失败: ${error.message}`, 'error');
+                if (error.stack) {
+                    log(`错误堆栈: ${error.stack}`, 'error');
+                }
+            }
+        }
+    </script>
+</body>
+</html>
